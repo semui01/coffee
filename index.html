@@ -295,7 +295,7 @@
 
     <!-- The Kopitiam Ingredient Counter -->
     <section id="counter-section" class="counter-surface rounded-3xl p-4 sm:p-5 shadow-inner">
-      <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-2.5 sm:gap-3">
+      <div class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-2.5 sm:gap-3">
         <!-- Kopi Powder / Base -->
         <button data-ing="kopi" class="ingredient-btn bg-[#fffdf7] rounded-2xl p-3 border border-[#d6c5a7] flex flex-col items-center text-center hover:bg-white">
           <span class="text-2xl mb-1">☕</span>
@@ -350,6 +350,13 @@
           <span class="text-2xl mb-1">🧈</span>
           <span class="text-xs font-bold text-[#2c1810]">Butter (Gu You)</span>
           <span id="cnt-butter" class="mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#ca8a04] text-white">0</span>
+        </button>
+
+        <!-- Milo (Tak Kiu) -->
+        <button data-ing="milo" class="ingredient-btn bg-[#fffdf7] rounded-2xl p-3 border border-[#d6c5a7] flex flex-col items-center text-center hover:bg-white">
+          <span class="text-2xl mb-1">🍫</span>
+          <span class="text-xs font-bold text-[#2c1810]">Milo (Tak Kiu)</span>
+          <span id="cnt-milo" class="mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#15803d] text-white">0</span>
         </button>
       </div>
     </section>
@@ -433,7 +440,8 @@
         evap: 0,
         sugar: 0,
         ice: 0,
-        butter: 0
+        butter: 0,
+        milo: 0
       },
       orderScore: 0,
       currentOrder: null,
@@ -510,7 +518,22 @@
       {
         name: 'Yuan Yang',
         hint: 'Best of both worlds! Kopi + Teh + water + condensed milk.',
-        target: { kopi: 1, teh: 1, water: 1, condensed: 1, evap: 0, sugar: 0, ice: 0, butter: 0 }
+        target: { kopi: 1, teh: 1, water: 1, condensed: 1, evap: 0, sugar: 0, ice: 0, butter: 0, milo: 0 }
+      },
+      {
+        name: 'Kopi Tak Kiu',
+        hint: 'Kopi meets Milo! Kopi + Milo + water + condensed milk.',
+        target: { kopi: 1, teh: 0, water: 1, condensed: 1, evap: 0, sugar: 0, ice: 0, butter: 0, milo: 1 }
+      },
+      {
+        name: 'Kopi Di Lo',
+        hint: 'Pure undiluted kopi! Zero water—just kopi + condensed milk.',
+        target: { kopi: 2, teh: 0, water: 0, condensed: 1, evap: 0, sugar: 0, ice: 0, butter: 0, milo: 0 }
+      },
+      {
+        name: 'Kopi Po',
+        hint: 'Lighter, milder brew! Kopi + extra water + condensed milk.',
+        target: { kopi: 1, teh: 0, water: 3, condensed: 1, evap: 0, sugar: 0, ice: 0, butter: 0, milo: 0 }
       }
     ];
 
@@ -572,32 +595,51 @@
 
     // --- Helper: Determine Singapore Kopi Name from Recipe ---
     function classifyKopi(r) {
-      const total = r.kopi + r.teh + r.water + r.condensed + r.evap + r.sugar + r.ice + r.butter;
+      const total = r.kopi + r.teh + r.water + r.condensed + r.evap + r.sugar + r.ice + r.butter + r.milo;
       if (total === 0) {
         return { name: 'Empty Cup', desc: 'Pick ingredients from the counter to start brewing!' };
       }
-      if (r.kopi === 0 && r.teh === 0) {
+      if (r.kopi === 0 && r.teh === 0 && r.milo === 0) {
         if (r.water > 0 && r.condensed === 0 && r.evap === 0 && r.sugar === 0) {
           return { name: r.ice > 0 ? 'Ice Water (Peng Shui)' : 'Plain Hot Water (Kosong Shui)', desc: 'Healthy choice, but where is the kopi or teh?' };
         }
-        return { name: 'Mystery Sweet Drink', desc: 'Add a Kopi or Teh shot to make a real local drink!' };
+        return { name: 'Mystery Sweet Drink', desc: 'Add a Kopi, Teh, or Milo shot to make a real local drink!' };
+      }
+
+      // Pure Milo drinks (no Kopi or Teh)
+      if (r.milo > 0 && r.kopi === 0 && r.teh === 0) {
+        const mParts = ['Milo'];
+        if (r.milo >= 2 && r.ice > 0) mParts.push('Dinosaur');
+        else if (r.ice > 0) mParts.push('Peng');
+        if (r.condensed === 0 && r.evap === 0 && r.sugar === 0) mParts.push('Kosong');
+        return {
+          name: mParts.join(' '),
+          desc: mParts.includes('Dinosaur') ? 'Iconic chocolate malt mountain!' : 'Classic Singapore Milo goodness!'
+        };
       }
 
       const isYuanYang = r.kopi > 0 && r.teh > 0;
       const baseShot = isYuanYang ? Math.min(r.kopi, r.teh) : (r.kopi > 0 ? r.kopi : r.teh);
       const parts = [isYuanYang ? 'Yuan Yang' : (r.kopi > 0 ? 'Kopi' : 'Teh')];
 
+      // Tak Kiu (Milo mix!)
+      if (r.milo > 0) {
+        parts.push('Tak Kiu');
+      }
+
       // Milk logic
       if (r.evap > 0 && r.condensed === 0) {
         parts.push('C');
-      } else if (r.evap === 0 && r.condensed === 0) {
+      } else if (r.evap === 0 && r.condensed === 0 && r.milo === 0) {
         parts.push('O');
       } else if (r.evap > 0 && r.condensed > 0) {
         parts.push('C Special');
       }
 
-      // Strength (Gao vs Po)
-      if (!isYuanYang && baseShot >= 2 && r.water <= baseShot) {
+      // Strength (Di Lo vs Gao vs Po)
+      if (r.water === 0 && (r.kopi > 0 || r.teh > 0) && r.milo === 0) {
+        parts.push('Di Lo');
+      } else if (!isYuanYang && baseShot >= 2 && r.water <= baseShot) {
         parts.push('Gao');
       } else if (r.water >= (r.kopi + r.teh) + 2) {
         parts.push('Po');
@@ -632,7 +674,10 @@
       const finalName = parts.join(' ');
 
       let desc = isYuanYang ? 'Rich Kopi meets silky Teh—ultimate kopitiam combo!' : (r.kopi > 0 ? 'Classic Nanyang roast aroma!' : 'Fragrant Ceylon-style local tea!');
-      if (finalName.includes('Gu You')) desc = 'Silky, rich, and nostalgic butter brew!';
+      if (finalName.includes('Tak Kiu')) desc = 'Kopi + Milo! Malty, chocolaty, and super shiok!';
+      else if (finalName.includes('Di Lo')) desc = 'Pure undiluted power—no water added!';
+      else if (finalName.includes('Po')) desc = 'Light, smooth, and easy to drink.';
+      else if (finalName.includes('Gu You')) desc = 'Silky, rich, and nostalgic butter brew!';
       else if (finalName.includes('Peng')) desc = 'Shiok! Ice-cold refreshment for Singapore weather.';
       else if (finalName.includes('Kosong')) desc = 'Bold, zero-sugar brew for true purists.';
       else if (finalName.includes('Gao')) desc = 'Thick and powerful—instant morning wake-up!';
@@ -662,7 +707,7 @@
     // --- Visual Renderer ---
     function updateCupVisuals(sipRatio = 1) {
       const r = state.recipe;
-      const total = r.kopi + r.teh + r.water + r.condensed + r.evap + r.sugar + r.ice + r.butter;
+      const total = r.kopi + r.teh + r.water + r.condensed + r.evap + r.sugar + r.ice + r.butter + r.milo;
 
       // Update ingredient counters
       Object.keys(r).forEach(key => {
@@ -671,15 +716,20 @@
       });
 
       // Calculate liquid height (capped at 92%)
-      let baseHeight = Math.min(92, (r.kopi * 22) + (r.teh * 22) + (r.water * 24) + (r.condensed * 14) + (r.evap * 14) + (r.sugar * 4));
+      let baseHeight = Math.min(92, (r.kopi * 22) + (r.teh * 22) + (r.milo * 18) + (r.water * 24) + (r.condensed * 14) + (r.evap * 14) + (r.sugar * 4));
       if (total > 0 && baseHeight < 18) baseHeight = 18;
       const displayHeight = baseHeight * sipRatio;
       elLiquid.style.height = `${displayHeight}%`;
 
-      // Calculate liquid color based on base (Kopi / Teh / Yuan Yang) & milk ratio
+      // Calculate liquid color based on base (Kopi / Teh / Milo / Yuan Yang) & milk ratio
       const milkFactor = r.condensed + r.evap;
-      if (r.kopi === 0 && r.teh === 0 && r.water > 0) {
+      if (r.kopi === 0 && r.teh === 0 && r.milo === 0 && r.water > 0) {
         elLiquid.style.background = 'linear-gradient(180deg, rgba(186,230,253,0.85) 0%, rgba(125,211,252,0.7) 100%)';
+      } else if (r.milo > 0) {
+        // Rich chocolaty Milo / Tak Kiu color
+        elLiquid.style.background = milkFactor > 0
+          ? 'linear-gradient(180deg, #6b3e26 0%, #3d2113 100%)'
+          : 'linear-gradient(180deg, #4f2c1a 0%, #2b160b 100%)';
       } else if (r.teh > 0 && r.kopi === 0) {
         // Teh colors (amber / creamy orange-brown)
         if (milkFactor >= 2) {
@@ -732,7 +782,8 @@
         evap: 'Evap Milk',
         sugar: 'Sugar',
         ice: 'Ice',
-        butter: 'Butter'
+        butter: 'Butter',
+        milo: 'Milo'
       };
       elPills.innerHTML = '';
       Object.keys(r).forEach(k => {
@@ -840,7 +891,8 @@
         evap: 'evaporated milk',
         sugar: 'sugar',
         ice: 'ice',
-        butter: 'butter'
+        butter: 'butter',
+        milo: 'Milo'
       };
 
       for (const k of Object.keys(t)) {
@@ -865,7 +917,7 @@
     }
 
     function resetRecipe() {
-      state.recipe = { kopi: 0, teh: 0, water: 0, condensed: 0, evap: 0, sugar: 0, ice: 0, butter: 0 };
+      state.recipe = { kopi: 0, teh: 0, water: 0, condensed: 0, evap: 0, sugar: 0, ice: 0, butter: 0, milo: 0 };
       updateCupVisuals();
     }
 
@@ -1083,4 +1135,4 @@
     });
   </script>
 </body>
-</html>
+</html> 
